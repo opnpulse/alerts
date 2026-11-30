@@ -563,6 +563,193 @@ properties:
                 - enabled
                 - rules
                 type: object
+              remoteReplica:
+                description: 'RemoteReplica alerts are evaluated on the replica side
+                  (the release is the remote
+
+                  replica Postgres); they stay silent for databases that are not remote
+                  replicas.'
+                properties:
+                  enabled:
+                    enum:
+                    - none
+                    - critical
+                    - warning
+                    - info
+                    type: string
+                  rules:
+                    properties:
+                      remoteReplicaLagCheckStale:
+                        properties:
+                          duration:
+                            type: string
+                          enabled:
+                            type: boolean
+                          severity:
+                            enum:
+                            - critical
+                            - warning
+                            - info
+                            type: string
+                          val:
+                            type: integer
+                        required:
+                        - duration
+                        - enabled
+                        - severity
+                        - val
+                        type: object
+                      remoteReplicaLagHigh:
+                        properties:
+                          duration:
+                            type: string
+                          enabled:
+                            type: boolean
+                          severity:
+                            enum:
+                            - critical
+                            - warning
+                            - info
+                            type: string
+                          val:
+                            type: integer
+                        required:
+                        - duration
+                        - enabled
+                        - severity
+                        - val
+                        type: object
+                      remoteReplicaNotStreaming:
+                        properties:
+                          duration:
+                            type: string
+                          enabled:
+                            type: boolean
+                          severity:
+                            enum:
+                            - critical
+                            - warning
+                            - info
+                            type: string
+                        required:
+                        - duration
+                        - enabled
+                        - severity
+                        type: object
+                      remoteReplicaRecoveryFailed:
+                        properties:
+                          duration:
+                            type: string
+                          enabled:
+                            type: boolean
+                          severity:
+                            enum:
+                            - critical
+                            - warning
+                            - info
+                            type: string
+                        required:
+                        - duration
+                        - enabled
+                        - severity
+                        type: object
+                      remoteReplicaSourceUnreachable:
+                        properties:
+                          duration:
+                            type: string
+                          enabled:
+                            type: boolean
+                          severity:
+                            enum:
+                            - critical
+                            - warning
+                            - info
+                            type: string
+                        required:
+                        - duration
+                        - enabled
+                        - severity
+                        type: object
+                    required:
+                    - remoteReplicaLagCheckStale
+                    - remoteReplicaLagHigh
+                    - remoteReplicaNotStreaming
+                    - remoteReplicaRecoveryFailed
+                    - remoteReplicaSourceUnreachable
+                    type: object
+                required:
+                - enabled
+                - rules
+                type: object
+              remoteReplicaSource:
+                description: 'RemoteReplicaSource alerts are evaluated on the source
+                  side (the release is the
+
+                  source Postgres) and watch its pg_stat_replication for the listed
+                  remote replicas.'
+                properties:
+                  enabled:
+                    enum:
+                    - none
+                    - critical
+                    - warning
+                    - info
+                    type: string
+                  replicaNames:
+                    description: 'ReplicaNames are the names of the remote replica
+                      Postgres objects fed by this
+
+                      source. Their pods (<name>-<ordinal>) are matched against pg_stat_replication.'
+                    items:
+                      type: string
+                    type: array
+                  rules:
+                    properties:
+                      remoteReplicaLagHighOnSource:
+                        properties:
+                          duration:
+                            type: string
+                          enabled:
+                            type: boolean
+                          severity:
+                            enum:
+                            - critical
+                            - warning
+                            - info
+                            type: string
+                          val:
+                            type: integer
+                        required:
+                        - duration
+                        - enabled
+                        - severity
+                        - val
+                        type: object
+                      remoteReplicaNotReplicating:
+                        properties:
+                          duration:
+                            type: string
+                          enabled:
+                            type: boolean
+                          severity:
+                            enum:
+                            - critical
+                            - warning
+                            - info
+                            type: string
+                        required:
+                        - duration
+                        - enabled
+                        - severity
+                        type: object
+                    required:
+                    - remoteReplicaLagHighOnSource
+                    - remoteReplicaNotReplicating
+                    type: object
+                required:
+                - enabled
+                - rules
+                type: object
               schemaManager:
                 properties:
                   enabled:
