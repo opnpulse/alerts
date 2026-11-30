@@ -500,4 +500,105 @@ spec:
   {{ end -}}
   {{ end -}}
 
+  {{ with .Values.form.alert.groups.remoteReplica -}}
+  {{ if (include "postgres-alerts.alertGroupEnabled" (list $.Values.form.alert.enabled .)) -}}
+  - name: postgres.remoteReplica.{{ $.Release.Namespace }}.{{ $app }}.rules
+    rules:
+    {{ if (include "postgres-alerts.alertEnabled" (list $.Values.form.alert.enabled .enabled .rules.remoteReplicaSourceUnreachable.enabled .rules.remoteReplicaSourceUnreachable.severity)) -}}
+    - alert: PostgresRemoteReplicaSourceUnreachable
+      expr: pg_coordinator_remote_replica_source_reachable{job="{{- $app -}}-stats",namespace="{{ $.Release.Namespace }}"} == 0
+      for: {{ .rules.remoteReplicaSourceUnreachable.duration }}
+      labels:
+        severity: {{ .rules.remoteReplicaSourceUnreachable.severity }}
+        {{- include "postgres-alerts.alertLabels" $ | nindent 8 }}
+      annotations:
+        summary: Remote replica cannot reach its source (instance {{`{{`}} $labels.pod {{`}}`}})
+        description: "The remote replica coordinator on {{`{{`}} $labels.pod {{`}}`}} failed to query the source primary, so this replica is not protecting anything. Typical causes: network partition, source down, or an expired/rejected client certificate (/tls/certs/remote/tls.crt). Check the pg-coordinator logs.\n  VALUE = {{`{{`}} $value {{`}}`}}\n  LABELS = {{`{{`}} $labels {{`}}`}}"
+    {{ end -}}
+    {{ if (include "postgres-alerts.alertEnabled" (list $.Values.form.alert.enabled .enabled .rules.remoteReplicaNotStreaming.enabled .rules.remoteReplicaNotStreaming.severity)) -}}
+    - alert: PostgresRemoteReplicaNotStreaming
+      expr: pg_coordinator_remote_replica_streaming{job="{{- $app -}}-stats",namespace="{{ $.Release.Namespace }}"} == 0
+      for: {{ .rules.remoteReplicaNotStreaming.duration }}
+      labels:
+        severity: {{ .rules.remoteReplicaNotStreaming.severity }}
+        {{- include "postgres-alerts.alertLabels" $ | nindent 8 }}
+      annotations:
+        summary: Remote replica is not streaming from its source (instance {{`{{`}} $labels.pod {{`}}`}})
+        description: "The source primary does not list {{`{{`}} $labels.pod {{`}}`}} in pg_stat_replication.\n  VALUE = {{`{{`}} $value {{`}}`}}\n  LABELS = {{`{{`}} $labels {{`}}`}}"
+    {{ end -}}
+    {{ if (include "postgres-alerts.alertEnabled" (list $.Values.form.alert.enabled .enabled .rules.remoteReplicaLagCheckStale.enabled .rules.remoteReplicaLagCheckStale.severity)) -}}
+    - alert: PostgresRemoteReplicaLagCheckStale
+      expr: time() - pg_coordinator_remote_replica_last_lag_check_timestamp_seconds{job="{{- $app -}}-stats",namespace="{{ $.Release.Namespace }}"} > {{ .rules.remoteReplicaLagCheckStale.val }}
+      for: {{ .rules.remoteReplicaLagCheckStale.duration }}
+      labels:
+        severity: {{ .rules.remoteReplicaLagCheckStale.severity }}
+        {{- include "postgres-alerts.alertLabels" $ | nindent 8 }}
+      annotations:
+        summary: Remote replica lag has not been measured for too long (instance {{`{{`}} $labels.pod {{`}}`}})
+        description: "No successful lag measurement against the source for more than {{ .rules.remoteReplicaLagCheckStale.val }}s on {{`{{`}} $labels.pod {{`}}`}} (it is normally refreshed at least every 300s). The streaming and lag gauges are frozen and cannot be trusted.\n  VALUE = {{`{{`}} $value {{`}}`}}\n  LABELS = {{`{{`}} $labels {{`}}`}}"
+    {{ end -}}
+    {{ if (include "postgres-alerts.alertEnabled" (list $.Values.form.alert.enabled .enabled .rules.remoteReplicaLagHigh.enabled .rules.remoteReplicaLagHigh.severity)) -}}
+    - alert: PostgresRemoteReplicaLagHigh
+      expr: pg_coordinator_remote_replica_lag_bytes{job="{{- $app -}}-stats",namespace="{{ $.Release.Namespace }}"} > {{ .rules.remoteReplicaLagHigh.val }}
+      for: {{ .rules.remoteReplicaLagHigh.duration }}
+      labels:
+        severity: {{ .rules.remoteReplicaLagHigh.severity }}
+        {{- include "postgres-alerts.alertLabels" $ | nindent 8 }}
+      annotations:
+        summary: Remote replica is far behind its source (instance {{`{{`}} $labels.pod {{`}}`}})
+        description: "The remote replica is more than {{ .rules.remoteReplicaLagHigh.val }} bytes of WAL behind its source; this is the data at risk if the source is lost now.\n  VALUE = {{`{{`}} $value {{`}}`}}\n  LABELS = {{`{{`}} $labels {{`}}`}}"
+    {{ end -}}
+    {{ if (include "postgres-alerts.alertEnabled" (list $.Values.form.alert.enabled .enabled .rules.remoteReplicaRecoveryFailed.enabled .rules.remoteReplicaRecoveryFailed.severity)) -}}
+    - alert: PostgresRemoteReplicaRecoveryFailed
+      expr: increase(pg_coordinator_remote_replica_recovery_total{job="{{- $app -}}-stats",namespace="{{ $.Release.Namespace }}",result="failure"}[15m]) > 0
+      for: {{ .rules.remoteReplicaRecoveryFailed.duration }}
+      labels:
+        severity: {{ .rules.remoteReplicaRecoveryFailed.severity }}
+        {{- include "postgres-alerts.alertLabels" $ | nindent 8 }}
+      annotations:
+        summary: Remote replica self-healing failed (instance {{`{{`}} $labels.pod {{`}}`}})
+        description: "A pg_rewind / pg_basebackup recovery attempt ({{`{{`}} $labels.action {{`}}`}}) failed on {{`{{`}} $labels.pod {{`}}`}}. Read the pg-coordinator logs.\n  VALUE = {{`{{`}} $value {{`}}`}}\n  LABELS = {{`{{`}} $labels {{`}}`}}"
+    {{- end }}
+  {{ end -}}
+  {{ end -}}
+
+
+  {{ with .Values.form.alert.groups.remoteReplicaSource -}}
+  {{ if (include "postgres-alerts.alertGroupEnabled" (list $.Values.form.alert.enabled .)) -}}
+  {{ if .replicaNames -}}
+  {{ $src := . -}}
+  - name: postgres.remoteReplicaSource.{{ $.Release.Namespace }}.{{ $app }}.rules
+    rules:
+    {{ range $name := .replicaNames -}}
+    {{ with $src -}}
+    {{ if (include "postgres-alerts.alertEnabled" (list $.Values.form.alert.enabled .enabled .rules.remoteReplicaNotReplicating.enabled .rules.remoteReplicaNotReplicating.severity)) -}}
+    - alert: PostgresRemoteReplicaNotReplicating
+      expr: absent(pg_stat_replication_pg_wal_lsn_diff{job="{{- $app -}}-stats",namespace="{{ $.Release.Namespace }}",application_name=~"{{ $name }}-[0-9]+",state="streaming"})
+      for: {{ .rules.remoteReplicaNotReplicating.duration }}
+      labels:
+        severity: {{ .rules.remoteReplicaNotReplicating.severity }}
+        remote_replica: {{ $name }}
+        {{- include "postgres-alerts.alertLabels" $ | nindent 8 }}
+      annotations:
+        summary: Remote replica {{ $name }} is not streaming from source {{ $app }}
+        description: "The source primary of {{ $app }} has no streaming standby named {{ $name }}-N in pg_stat_replication. The remote replica is down, cannot reach the source (e.g. expired client certificate), or the source's exporter is down. This check runs on the source side and does not depend on the replica cluster."
+    {{ end -}}
+    {{ if (include "postgres-alerts.alertEnabled" (list $.Values.form.alert.enabled .enabled .rules.remoteReplicaLagHighOnSource.enabled .rules.remoteReplicaLagHighOnSource.severity)) -}}
+    - alert: PostgresRemoteReplicaLagHighOnSource
+      expr: pg_stat_replication_pg_wal_lsn_diff{job="{{- $app -}}-stats",namespace="{{ $.Release.Namespace }}",application_name=~"{{ $name }}-[0-9]+"} > {{ .rules.remoteReplicaLagHighOnSource.val }}
+      for: {{ .rules.remoteReplicaLagHighOnSource.duration }}
+      labels:
+        severity: {{ .rules.remoteReplicaLagHighOnSource.severity }}
+        remote_replica: {{ $name }}
+        {{- include "postgres-alerts.alertLabels" $ | nindent 8 }}
+      annotations:
+        summary: Remote replica {{`{{`}} $labels.application_name {{`}}`}} is far behind source {{ $app }}
+        description: "The source sees {{`{{`}} $labels.application_name {{`}}`}} more than {{ .rules.remoteReplicaLagHighOnSource.val }} bytes of WAL behind.\n  VALUE = {{`{{`}} $value {{`}}`}}\n  LABELS = {{`{{`}} $labels {{`}}`}}"
+    {{ end -}}
+    {{ end -}}
+    {{ end -}}
+  {{ end -}}
+  {{ end -}}
+  {{ end -}}
+
 {{ end }}

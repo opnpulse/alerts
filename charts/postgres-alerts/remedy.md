@@ -133,3 +133,20 @@
   - Contact AppsCode team
 
 
+
+### Remote Replica Alerts
+
+- #### PostgresRemoteReplicaSourceUnreachable | PostgresRemoteReplicaNotReplicating
+  - The replica cannot talk to its source (or the source does not list it in `pg_stat_replication`). The most common causes are a network partition, the source being down, and an **expired or rejected client certificate**.
+  - Check the pg-coordinator logs of the replica pod: `kubectl logs <replica>-0 -c pg-coordinator | grep -i "unreachable\|certificate"`
+  - Check the client certificate the replica uses: `kubectl get secret <db>-client-cert-<user> -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -enddate`. The secret is a static copy applied from `kubectl dba remote-config` and nothing renews it on the replica cluster.
+  - If it expired: re-run `kubectl dba remote-config postgres ...` against the source, apply the generated YAML on the replica cluster, then delete the replica pods (the init container copies the certificate into `/tls` only at pod start). Newer kubectl-dba versions accept `--client-cert-duration` for a longer-lived certificate.
+  - Check the source is reachable from the replica cluster (`pg_isready -h <source-host> -p <port>`) and that the source's TLS server certificate is still valid.
+- #### PostgresRemoteReplicaNotStreaming
+  - The source answered but does not list the pod in `pg_stat_replication`. Check the coordinator logs for `pg_rewind` / `pg_basebackup` activity and the `PostgresRemoteReplicaRecoveryFailed` alert.
+- #### PostgresRemoteReplicaLagCheckStale
+  - No lag has been measured for a long time, so `streaming` and `lag_bytes` are frozen at old values. Treat this like `PostgresRemoteReplicaSourceUnreachable`; the replica's own gauges cannot be trusted until it clears.
+- #### PostgresRemoteReplicaLagHigh | PostgresRemoteReplicaLagHighOnSource
+  - The replica is far behind the source: this is the data at risk if the source is lost. Check network bandwidth between the clusters, replica CPU/disk, and whether replay is paused on the replica.
+- #### PostgresRemoteReplicaRecoveryFailed
+  - The coordinator's `pg_rewind` / `pg_basebackup` self-healing failed. Read the pg-coordinator logs of the affected pod.

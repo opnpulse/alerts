@@ -70,6 +70,14 @@ type PostgresAlertGroups struct {
 	Stash         StashAlert            `json:"stash"`
 	KubeStash     KubeStashAlert        `json:"kubeStash"`
 	SchemaManager SchemaManagerAlert    `json:"schemaManager"`
+	// RemoteReplica alerts are evaluated on the replica side (the release is the remote
+	// replica Postgres); they stay silent for databases that are not remote replicas.
+	// +optional
+	RemoteReplica PostgresRemoteReplicaAlert `json:"remoteReplica"`
+	// RemoteReplicaSource alerts are evaluated on the source side (the release is the
+	// source Postgres) and watch its pg_stat_replication for the listed remote replicas.
+	// +optional
+	RemoteReplicaSource PostgresRemoteReplicaSourceAlert `json:"remoteReplicaSource"`
 }
 
 type PostgresDatabaseAlert struct {
@@ -90,6 +98,33 @@ type PostgresDatabaseAlertRules struct {
 	PostgresTooManyLocksAcquired       FloatValAlertConfig `json:"postgresTooManyLocksAcquired"`
 	DiskUsageHigh                      IntValAlert         `json:"diskUsageHigh"`
 	DiskAlmostFull                     IntValAlert         `json:"diskAlmostFull"`
+}
+
+type PostgresRemoteReplicaAlert struct {
+	Enabled mona.SeverityFlag               `json:"enabled"`
+	Rules   PostgresRemoteReplicaAlertRules `json:"rules"`
+}
+
+type PostgresRemoteReplicaAlertRules struct {
+	RemoteReplicaSourceUnreachable FixedAlert  `json:"remoteReplicaSourceUnreachable"`
+	RemoteReplicaNotStreaming      FixedAlert  `json:"remoteReplicaNotStreaming"`
+	RemoteReplicaLagCheckStale     IntValAlert `json:"remoteReplicaLagCheckStale"`
+	RemoteReplicaLagHigh           IntValAlert `json:"remoteReplicaLagHigh"`
+	RemoteReplicaRecoveryFailed    FixedAlert  `json:"remoteReplicaRecoveryFailed"`
+}
+
+type PostgresRemoteReplicaSourceAlert struct {
+	Enabled mona.SeverityFlag `json:"enabled"`
+	// ReplicaNames are the names of the remote replica Postgres objects fed by this
+	// source. Their pods (<name>-<ordinal>) are matched against pg_stat_replication.
+	// +optional
+	ReplicaNames []string                              `json:"replicaNames"`
+	Rules        PostgresRemoteReplicaSourceAlertRules `json:"rules"`
+}
+
+type PostgresRemoteReplicaSourceAlertRules struct {
+	RemoteReplicaNotReplicating  FixedAlert  `json:"remoteReplicaNotReplicating"`
+	RemoteReplicaLagHighOnSource IntValAlert `json:"remoteReplicaLagHighOnSource"`
 }
 
 // +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object

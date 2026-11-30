@@ -216,6 +216,56 @@ form:
             duration: "0m"
             severity: warning
 
+      # Remote replica alerts, evaluated where the replica's own metrics are scraped
+      # (install this chart with the remote replica's name). All rules are no-ops for
+      # databases that are not remote replicas.
+      remoteReplica:
+        enabled: warning
+        rules:
+          # The replica cannot query its source (network partition, expired client
+          # certificate, source down).
+          remoteReplicaSourceUnreachable:
+            enabled: true
+            duration: "5m"
+            severity: critical
+          remoteReplicaNotStreaming:
+            enabled: true
+            duration: "10m"
+            severity: critical
+          # The coordinator measures lag at least every 300s while in sync. No fresh
+          # measurement means the lag/streaming gauges are frozen at old values.
+          remoteReplicaLagCheckStale:
+            enabled: true
+            duration: "5m"
+            val: 900 # seconds
+            severity: warning
+          remoteReplicaLagHigh:
+            enabled: true
+            duration: "10m"
+            val: 1073741824 # 1 GiB of WAL (RPO)
+            severity: warning
+          remoteReplicaRecoveryFailed:
+            enabled: true
+            duration: "0m"
+            severity: warning
+      # Source-side view of remote replicas, evaluated against the source's own
+      # pg_stat_replication. Independent of the replica cluster, so it still fires
+      # when the replica is down, mis-configured, or has no monitoring at all.
+      # Set replicaNames to the remote replica Postgres names to enable it.
+      remoteReplicaSource:
+        enabled: warning
+        replicaNames: []
+        rules:
+          remoteReplicaNotReplicating:
+            enabled: true
+            duration: "10m"
+            severity: critical
+          remoteReplicaLagHighOnSource:
+            enabled: true
+            duration: "10m"
+            val: 1073741824 # 1 GiB of WAL (RPO)
+            severity: warning
+
 grafana:
   enabled: false
   version: 7.5.5
